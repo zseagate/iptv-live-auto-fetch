@@ -11,15 +11,16 @@
 #   remove_loop.py       剔除录播/循环频道
 #   gen_live.py          m3u → TVBox4.1+ 直播 txt（组,#genre# 格式）
 #
-# 用法: bash refresh.sh          # 手动跑一次
-#       cron/systemd timer 每 4h 定时跑
+# 用法: bash refresh.sh          # 手动跑一次（本地）
+#       GitHub Actions 每日定时跑（见 .github/workflows/iptv-live-refresh.yml）
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$HERE/scripts"
 
-export IPTV_OUT="${IPTV_OUT:-$HERE/out}"
-export IPTV_CACHE="${IPTV_CACHE:-$HERE/out/probe-cache.json}"
+# 产物（m3u/txt）提交到仓库 playlists/ 目录单独存放；探活缓存/报告不提交
+export IPTV_OUT="${IPTV_OUT:-$HERE/playlists}"
+export IPTV_CACHE="${IPTV_CACHE:-$HERE/playlists/.probe-cache.json}"
 export IPTV_UA="${IPTV_UA:-ExoPlayerLib/2.19.1}"
 export IPTV_REFERER="${IPTV_REFERER:-auto}"
 export PYTHONUNBUFFERED=1

@@ -1,4 +1,9 @@
-out/
+# 产物：merged.m3u + live.txt 提交到仓库（单独存放）；以下不提交
+playlists/.probe-cache.json
+playlists/*.tsv
+playlists/report.txt
+playlists/merged.clean.m3u
+playlists/best_sorted.m3u
 __pycache__/
 *.pyc
 refresh.log

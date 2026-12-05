@@ -36,10 +36,10 @@ refresh.sh（每 4h 或手动）
 
 | 文件 | 格式 | 用途 |
 |---|---|---|
-| `out/merged.m3u` | `#EXTM3U` + `#EXTINF group-title=...` + URL + `#EXTVLCOPT:http-user-agent` | TiviMate / VLC / 主流播放器 |
-| `out/live.txt` | `分组名,#genre#` + `频道名,URL` | TVBox4.1+ 直播源（type 0） |
-| `out/report.txt` | 每 URL 探活结果（OK/DEAD + 备注） | 排查 |
-| `out/probe-cache.json` | 探活缓存（TTL 6h） | 加速 |
+| `playlists/merged.m3u` | `#EXTM3U` + `#EXTINF group-title=...` + URL + `#EXTVLCOPT:http-user-agent` | TiviMate / VLC / 主流播放器 |
+| `playlists/live.txt` | `分组名,#genre#` + `频道名,URL` | TVBox4.1+ 直播源（type 0） |
+| `playlists/report.txt` | 每 URL 探活结果（OK/DEAD + 备注） | 排查（不提交仓库） |
+| `playlists/.probe-cache.json` | 探活缓存（TTL 6h） | 加速（不提交仓库） |
 
 ## 节目源（为什么频道多）
 
@@ -55,19 +55,24 @@ refresh.sh（每 4h 或手动）
 
 **合并后 1200~1900+ 频道**（探活剔死链后）。源 URL 在 `scripts/merge_playlists.py` 的 `SOURCES` 列表，可自行增删。
 
-## 用法
+## 用法（GitHub Actions 线上每日执行）
+
+本仓库由 **GitHub Actions 定时刷新**（`.github/workflows/iptv-live-refresh.yml`，每日 03:00 UTC）：
+线上拉取多源 → 探活 → 去重 → 过滤 → 重分类 → 生成 `playlists/merged.m3u` + `playlists/live.txt` 并提交回仓库。
+
+**不需要本地定时任务**——打开仓库的 Actions 页即可看到每日运行记录；产物直接在
+`playlists/` 目录（随仓库分发，raw 直链可直接给播放器/TiviMate/TVBox 导入）：
+
+```
+https://raw.githubusercontent.com/zseagate/iptv-live-auto-fetch/main/playlists/merged.m3u
+https://raw.githubusercontent.com/zseagate/iptv-live-auto-fetch/main/playlists/live.txt
+```
+
+本地调试可手动跑（产物默认输出到 `playlists/`）：
 
 ```bash
-# 依赖: python3 + requests + urllib3
 pip3 install requests urllib3
-
-# 手动跑一次
 bash refresh.sh
-
-# 定时（cron 每 4 小时）
-echo "0 */4 * * * cd /path/to/iptv-live-auto-fetch && bash refresh.sh >> refresh.log 2>&1" | crontab -
-
-# 或 systemd timer（参照 iptv-live-refresh.timer/service 思路）
 ```
 
 环境变量可调（都有默认值）：
@@ -99,7 +104,9 @@ echo "0 */4 * * * cd /path/to/iptv-live-auto-fetch && bash refresh.sh >> refresh
 ## 目录
 
 ```
-refresh.sh               定期刷新入口（完整管线）
+refresh.sh               刷新入口（完整管线，GitHub Actions 每日定时调用）
+.github/workflows/
+  iptv-live-refresh.yml  每日 03:00 UTC 定时：提取→探活→去重→过滤→生成 m3u/txt→提交
 scripts/
   merge_playlists.py     核心：提取+去重+探活+过滤+重分类+排序+防护
   filter_playlist.py     探活引擎（reachable/probe/cache/吞吐门控/URL编码）
