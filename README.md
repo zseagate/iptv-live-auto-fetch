@@ -1,0 +1,122 @@
+# IPTV 直播源自动获取
+
+从多个公开源**提取** IPTV 节目源 → **探活** → **去重** → **过滤**（死链/黑名单/ExoPlayer 校验/录播循环检测）→ **重分类排序** → 生成 **m3u**（TiviMate/主流播放器）与 **TVBox4.1+ 直播 txt** 两种格式，支持**定期自动更新**。
+
+频道量远超单源：合并 jsDelivr Collect-IPTV + iptv-org 8 个分类（news/cn/hk/tw/zh/movies/sports/entertainment）+ 可选 fnos 综合源，实测 **1200~1900+ 频道**。
+
+## 完整管线
+
+```
+refresh.sh（每 4h 或手动）
+│
+├─ merge_playlists.py   提取 + 去重 + 探活 + 过滤 + 重分类 + 排序
+│   ├─ 提取:   jsDelivr Collect-IPTV + iptv-org×8 + fnos（fetch 重试 3 次退避）
+│   ├─ baseline: 上次 merged.m3u 优先（源故障不丢已有频道）
+│   ├─ 去重:   URL 去重（先到先得）→ 频道名去重（规范化 CCTV-13/CCTV13/CCTV 13）
+│   ├─ 探活:   Pass1 TCP 可达性预筛（廉价）→ Pass2 严格媒体探活
+│   │          （HEAD→GET 回退、Content-Type、真实吞吐门控 256KB/8s/32KB/s、HTML 检测）
+│   ├─ cache:  probe-cache.json，TTL 6h（避免重复探活）
+│   ├─ 黑名单: SKIP_HOSTS（YouTube/googlevideo）+ 频道名黑名单
+│   ├─ 防护:   频道数 < 上次 70% 中止（不发布残缺列表）
+│   └─ 重分类: 统一中文分组（央视频道/卫视频道/港澳台/新闻/电影/体育/海外…）
+│       排序:   CCTV 数字序在前 → 用户分组顺序 → 组内字母序
+│
+├─ verify_playlist.py   ExoPlayer 校验：走每条到首个媒体分片，查 payload magic bytes
+│                       （TS/fMP4/MP4/FLV/WebM/ADTS/MP3），剔除坏的
+│
+├─ check_live.py        媒体序号推进 → 疑似录播/循环
+├─ check_loop.py        30s 间隔拉两次分片列表对比（直播滚动/录播循环不滚动）
+├─ check_content.py     内容哈希 → loop-confirm
+├─ remove_loop.py       剔除录播/循环频道
+│
+└─ gen_live.py          m3u → TVBox4.1+ 直播 txt（组,#genre# 格式）
+```
+
+## 输出
+
+| 文件 | 格式 | 用途 |
+|---|---|---|
+| `out/merged.m3u` | `#EXTM3U` + `#EXTINF group-title=...` + URL + `#EXTVLCOPT:http-user-agent` | TiviMate / VLC / 主流播放器 |
+| `out/live.txt` | `分组名,#genre#` + `频道名,URL` | TVBox4.1+ 直播源（type 0） |
+| `out/report.txt` | 每 URL 探活结果（OK/DEAD + 备注） | 排查 |
+| `out/probe-cache.json` | 探活缓存（TTL 6h） | 加速 |
+
+## 节目源（为什么频道多）
+
+| 源 | 内容 | 频道量级 |
+|---|---|---|
+| jsDelivr Collect-IPTV `best_sorted.m3u` | 中文为主的精选直播（央视/卫视/地方/影视） | ~500 |
+| iptv-org `categories/news` | 全球新闻 | ~100 |
+| iptv-org `countries/cn` | 中国频道 | ~100 |
+| iptv-org `countries/hk` / `tw` | 港澳台 | ~50 |
+| iptv-org `languages/zho` | 中文频道（含海外华人） | ~100 |
+| iptv-org `categories/movies` / `sports` / `entertainment` | 影视/体育/娱乐（entertainment=原 freetv 国际频道） | ~400+ |
+| fnos 综合（可选） | BBC/CNN 等 | 2 |
+
+**合并后 1200~1900+ 频道**（探活剔死链后）。源 URL 在 `scripts/merge_playlists.py` 的 `SOURCES` 列表，可自行增删。
+
+## 用法
+
+```bash
+# 依赖: python3 + requests + urllib3
+pip3 install requests urllib3
+
+# 手动跑一次
+bash refresh.sh
+
+# 定时（cron 每 4 小时）
+echo "0 */4 * * * cd /path/to/iptv-live-auto-fetch && bash refresh.sh >> refresh.log 2>&1" | crontab -
+
+# 或 systemd timer（参照 iptv-live-refresh.timer/service 思路）
+```
+
+环境变量可调（都有默认值）：
+
+| 变量 | 默认 | 说明 |
+|---|---|---|
+| `IPTV_OUT` | `out/` | 输出目录 |
+| `IPTV_CACHE` | `out/probe-cache.json` | 探活缓存 |
+| `IPTV_UA` | `ExoPlayerLib/2.19.1` | 探活 UA（播放器 UA） |
+| `IPTV_REFERER` | `auto` | Referer（auto=流源站自身） |
+| `IPTV_SKIP_HOSTS` | YouTube/googlevideo | 死源黑名单（config/box-dead.env） |
+| `IPTV_SKIP_NAMES` | （空） | 频道名黑名单 |
+| `IPTV_WORKERS` | 32 | 探活并发 |
+| `IPTV_TIMEOUT` | `5,8` | 探活超时（connect,read） |
+
+## 关键设计（踩坑经验）
+
+1. **两遍探活**：1000+ 流同时严格探活会压垮上行、误判健康频道。先 TCP 可达性预筛（1KB），再对可达子集做严格媒体探活。
+2. **真实吞吐门控**：HTTP 200 不等于能看。探活要求 8s 内读到 256KB 且速率 ≥32KB/s，否则盒上必卡顿。
+3. **URL 百分号编码**：Android Uri 解析器吃不了裸 CJK 路径，`encode_url` 自动编码。
+4. **HTML 检测**：很多死链返回 200 + HTML 错误页，按 Content-Type + body 头判死。
+5. **baseline 优先**：源故障（仓库删/网络抖）时不丢已有频道——上次 playlist 作为最高优先级源。
+6. **fetch 重试**：单次网络抖动不该丢整个源（曾致 Al Jazeera 整个消失）。
+7. **掉 70% 中止**：上游大面积故障时保留旧列表，不发布残缺 playlist。
+8. **循环检测**：直播分片列表会滚动（30s 对比），录播/循环不滚动——剔除"伪直播"。
+9. **ExoPlayer 校验**：TiviMate/TVBox 用 ExoPlayer，URL 不是真 HLS/媒体流会 ParserException 白屏——走每条到首个分片查 magic bytes。
+10. **CCTV 规范化**：CCTV-13 / CCTV13 / CCTV 13 / 央视13 归一为 cctv13 再按数字排序。
+
+## 目录
+
+```
+refresh.sh               定期刷新入口（完整管线）
+scripts/
+  merge_playlists.py     核心：提取+去重+探活+过滤+重分类+排序+防护
+  filter_playlist.py     探活引擎（reachable/probe/cache/吞吐门控/URL编码）
+  verify_playlist.py     ExoPlayer 校验（magic bytes）
+  check_live.py          序号推进 → 疑似录播
+  check_loop.py          分片滚动对比 → 真循环
+  check_content.py       内容哈希 → loop-confirm
+  remove_loop.py         剔除录播/循环
+  gen_live.py            m3u → TVBox4.1+ 直播 txt
+  merge_rules.py         分组/排序规则（被 merge_playlists 引用）
+config/
+  box-dead.env           死源/黑名单配置
+out/                     生成产物（m3u/txt/report/cache）
+```
+
+## 导入
+
+- **TiviMate**：播放列表地址指向 `merged.m3u`（本地文件或 HTTP 服务均可）；
+- **TVBox4.1+**：直播源配置选"本地文件"或 HTTP 导入 `live.txt`（`组,#genre#` 格式，type 0）；
+- **VLC/其他**：打开 `merged.m3u`。
