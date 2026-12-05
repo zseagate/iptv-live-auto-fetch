@@ -64,8 +64,8 @@ refresh.sh（每 4h 或手动）
 `playlists/` 目录（随仓库分发，raw 直链可直接给播放器/TiviMate/TVBox 导入）：
 
 ```
-https://raw.githubusercontent.com/zseagate/iptv-live-auto-fetch/main/playlists/merged.m3u
-https://raw.githubusercontent.com/zseagate/iptv-live-auto-fetch/main/playlists/live.txt
+https://raw.githubusercontent.com/zseagate/iptv-live-auto-fetch/master/playlists/merged.m3u
+https://raw.githubusercontent.com/zseagate/iptv-live-auto-fetch/master/playlists/live.txt
 ```
 
 本地调试可手动跑（产物默认输出到 `playlists/`）：
