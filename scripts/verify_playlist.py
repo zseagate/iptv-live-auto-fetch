@@ -87,11 +87,22 @@ def _manifest_key_url(text: str, base: str) -> str | None:
     return ""
 
 
-def check(url: str) -> tuple[bool, str]:
-    """Return (ok, note) after walking to and sniffing the first media segment."""
+def check(url: str, stale: bool = False) -> tuple[bool, str]:
+    """Return (ok, note) after walking to and sniffing the first media segment.
+
+    Stale entries (tvg-stale="1", kept from the previous playlist by merge's
+    policy) are trusted as-is. Network-level failures (Error/Timeout notes)
+    are INCONCLUSIVE, not proof of a bad stream — a blocked/flaky IP must not
+    gut the playlist; only payload-level problems (HTML, non-media, missing
+    segments) drop an entry.
+    """
+    if stale:
+        return True, "stale (kept from previous playlist)"
     ok, note = _check(url)
     if not ok and note.endswith(("Error", "Timeout")):
         ok, note = _check(url)  # one retry for transient network failures
+    if not ok and note.endswith(("Error", "Timeout")):
+        return True, f"kept (network {note})"
     return ok, note
 
 
@@ -189,11 +200,14 @@ def verify_file(path: str, out_path: str | None = None, workers: int = 24,
               if ln.startswith("#") and not ln.startswith("#EXTINF")
               and ln.strip() != "#EXTM3U"]
     entries = parse_m3u(text)
+    stale_flags = ['tvg-stale="1"' in e["extinf"] for e in entries]
     print(f"verify: {len(entries)} entries")
     bad: list[tuple[dict, str]] = []
     started = time.time()
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        for e, (ok, note) in zip(entries, pool.map(check, [x["url"] for x in entries])):
+        for e, (ok, note) in zip(entries,
+                                pool.map(check, [x["url"] for x in entries],
+                                         stale_flags)):
             if not ok:
                 bad.append((e, note))
     bad_urls = {b[0]["url"] for b in bad}

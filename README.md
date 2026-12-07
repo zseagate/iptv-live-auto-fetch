@@ -99,7 +99,7 @@ bash refresh.sh
 6. **fetch 重试**：单次网络抖动不该丢整个源（曾致 Al Jazeera 整个消失）。
 7. **掉 70% 中止**：上游大面积故障时保留旧列表，不发布残缺 playlist。
 8. **循环检测**：直播分片列表会滚动（30s 对比），录播/循环不滚动——剔除"伪直播"。
-9. **ExoPlayer 校验**：TiviMate/TVBox 用 ExoPlayer，URL 不是真 HLS/媒体流会 ParserException 白屏——走每条到首个分片查 magic bytes。
+9. **ExoPlayer 校验**：TiviMate/TVBox 用 ExoPlayer，URL 不是真 HLS/媒体流会 ParserException 白屏——走每条到首个分片查 magic bytes。**网络错误（Error/Timeout）不判死**（inconclusive，只保留 payload 级问题：HTML/非媒体/缺分片）；`tvg-stale="1"` 条目免检（merge 已按保底策略保留）。
 10. **CCTV 规范化**：CCTV-13 / CCTV13 / CCTV 13 / 央视13 归一为 cctv13 再按数字排序。
 
 ## 目录
