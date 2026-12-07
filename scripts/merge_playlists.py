@@ -273,6 +273,7 @@ def main() -> int:
     # weaker/partial upstream (or a deleted repo) can't drop channels that
     # already work. Fresh sources below only add new channels; the probe step
     # still re-checks reachability once a cached result passes its TTL.
+    prev_urls: set[str] = set()
     baseline_path = os.path.join(OUT, "merged.m3u")
     if os.path.exists(baseline_path):
         with open(baseline_path, encoding="utf-8") as fh:
@@ -282,6 +283,11 @@ def main() -> int:
             e["source"] = "baseline"
         tagged.extend(base_entries)
         stats["baseline"] = len(base_entries)
+        # URLs already published last time: probe failures on these are kept
+        # (marked stale) instead of dropped. Actions runners sit on overseas
+        # IPs that get 403/SSL-blocked by CN CDNs (metshop/cztv/mgtv...), which
+        # would otherwise make ~100+ working channels vanish from the box.
+        prev_urls = {e["url"] for e in base_entries}
         print(f"[ok] baseline: {len(base_entries)} channels (previous playlist)")
 
     for label, url in SOURCES:
@@ -361,16 +367,27 @@ def main() -> int:
     cache.update(results)
     save_cache(cache)
 
-    alive_by_url = [e for e in unique if results.get(e["url"], {}).get("alive")]
-
-    # one entry per channel name (first source in priority order wins)
+    # one entry per channel name (first source in priority order wins).
+    # Probe-failed URLs already in the previous playlist survive here,
+    # flagged tvg-stale="1"; brand-new URLs must pass the probe.
     final, taken = [], set()
-    for e in alive_by_url:
-        key = norm_name(e) or e["url"]
+    stale_kept = 0
+    for e in unique:
+        u = e["url"]
+        if not results.get(u, {}).get("alive") and u not in prev_urls:
+            continue
+        if not results.get(u, {}).get("alive"):
+            stale_kept += 1
+            name = e["extinf"].rsplit(",", 1)[-1]
+            e = dict(e)
+            e["extinf"] = e["extinf"].rsplit(",", 1)[0] + ' tvg-stale="1",' + name
+        key = norm_name(e) or u
         if key in taken:
             continue
         taken.add(key)
         final.append(e)
+    if stale_kept:
+        print(f"[keep] {stale_kept} stale channels kept (probe failed, present in previous playlist)")
 
     gen = datetime.now(timezone(timedelta(hours=8))).strftime("%Y-%m-%d %H:%M:%S %Z")
     # Channel-name blocklist (e.g. dead/looping mirrors such as TVBS).
@@ -408,6 +425,7 @@ def main() -> int:
         f"# Filtered-Time: {gen}",
         "# Sources: baseline, " + ", ".join(l for l, _ in SOURCES),
         "# Filter: dedupe by URL + channel name, every stream probed, dead removed",
+        "# Stale: probe-failed URLs from the previous playlist are kept (tvg-stale=1)",
         "# Classify: groups unified into Chinese categories (央视/卫视/新闻/电影/体育/海外…)",
         f"# Probe: UA={UA} Referer={REFERER or '-'}",
         f"# Channel-Count: {len(final)}",
@@ -457,7 +475,7 @@ def main() -> int:
     with open(os.path.join(OUT, "report.txt"), "w", encoding="utf-8") as fh:
         fh.write(f"generated: {gen}\n")
         fh.write(f"channels: {len(final)} (source entries {len(tagged)}, unique urls {len(unique)}, "
-                 f"alive urls {len(alive_by_url)})\n")
+                 f"stale kept {stale_kept})\n")
         for label, _ in SOURCES:
             fh.write(f"  {label}: fetched {stats.get(label, 0)}, alive-kept {per_source.get(label, 0)}\n")
         fh.write("\nGROUPS\n")
@@ -470,7 +488,8 @@ def main() -> int:
         fh.write("\nSTATUS\tSOURCE\tURL\tNOTE\n")
         for e in unique:
             r = results.get(e["url"], {})
-            fh.write(("OK" if r.get("alive") else "DEAD") + "\t" + e["source"] + "\t" +
+            st = "OK" if r.get("alive") else ("STALE" if e["url"] in prev_urls else "DEAD")
+            fh.write(st + "\t" + e["source"] + "\t" +
                      e["url"] + "\t" + str(r.get("note", "")) + "\n")
 
     print(f"final channels={len(final)}")

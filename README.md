@@ -95,6 +95,7 @@ bash refresh.sh
 3. **URL 百分号编码**：Android Uri 解析器吃不了裸 CJK 路径，`encode_url` 自动编码。
 4. **HTML 检测**：很多死链返回 200 + HTML 错误页，按 Content-Type + body 头判死。
 5. **baseline 优先**：源故障（仓库删/网络抖）时不丢已有频道——上次 playlist 作为最高优先级源。
+5.1 **stale 保底**：探测失败但 URL 存在于上次 playlist 的频道保留并标记 `tvg-stale="1"`——Actions runner 的海外 IP 会被国内 CDN（metshop/蓝系/芒果等）403/SSL 拦，误杀率实测约 65%，不能直接剔除；全新 URL 仍须探测通过才加入。
 6. **fetch 重试**：单次网络抖动不该丢整个源（曾致 Al Jazeera 整个消失）。
 7. **掉 70% 中止**：上游大面积故障时保留旧列表，不发布残缺 playlist。
 8. **循环检测**：直播分片列表会滚动（30s 对比），录播/循环不滚动——剔除"伪直播"。
