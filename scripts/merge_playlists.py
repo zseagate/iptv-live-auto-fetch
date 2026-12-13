@@ -381,7 +381,11 @@ def main() -> int:
             stale_kept += 1
             name = e["extinf"].rsplit(",", 1)[-1]
             e = dict(e)
-            e["extinf"] = e["extinf"].rsplit(",", 1)[0] + ' tvg-stale="1",' + name
+            # idempotent: baseline entries may already carry tvg-stale
+            if 'tvg-stale="1"' in e["extinf"]:
+                e["extinf"] = e["extinf"].rsplit(",", 1)[0] + "," + name
+            else:
+                e["extinf"] = e["extinf"].rsplit(",", 1)[0] + ' tvg-stale="1",' + name
         key = norm_name(e) or u
         if key in taken:
             continue
