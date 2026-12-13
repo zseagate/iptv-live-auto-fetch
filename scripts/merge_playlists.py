@@ -58,10 +58,11 @@ SOURCES = [
     ("iptv-org-sports", IPTVORG.format("categories/sports")),
     ("iptv-org-ent", IPTVORG.format("categories/entertainment")),
     # fnos-optimize 综合直播: BBC News (公网 akamaized 直连) + CNN International
-    # (本地网关 192.168.X.X (removed in public release):18080 拉平, 同网段盒子可直连)。
+    # (原私有 LAN 网关 192.168.X.X (removed in public release):18080, 公开仓库不适用; 设
+    #  IPTV_FNOS_CNN_URL=<url> 可重新启用, 如网关做了公网映射)
     ("fnos-bbc", "https://vs-hls-push-ww-live.akamaized.net/x=4/i=urn:bbc:pips:service:bbc_news_channel_hd/t=3840/v=pv14/b=5070016/main.m3u8"),
-    ("fnos-cnn", "http://192.168.X.X (removed in public release):18080/cnn.m3u8"),
-]
+] + ([("fnos-cnn", os.environ["IPTV_FNOS_CNN_URL"])]
+     if os.environ.get("IPTV_FNOS_CNN_URL") else [])
 
 
 def fetch(url: str, attempts: int = 3, backoff: float = 2.0) -> str:

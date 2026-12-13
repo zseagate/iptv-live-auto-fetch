@@ -120,7 +120,7 @@ scripts/
   merge_rules.py         分组/排序规则（被 merge_playlists 引用）
 config/
   box-dead.env           死源/黑名单配置
-out/                     生成产物（m3u/txt/report/cache）
+playlists/               生成产物（merged.m3u + live.txt 提交仓库；report/cache/tsv 不提交）
 ```
 
 ## 导入
