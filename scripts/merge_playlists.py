@@ -148,12 +148,22 @@ def classify_group(e: dict) -> str:
     # Movie streams sometimes sit in a province group upstream (湖南频道 has
     # a batch of 电影 channels) — always file them under 电影频道.
     # 特种兵之火凤凰 is a movie/series stream that upstream keeps in 湖南频道.
-    if any(h in name for h in ("电影", "電影", "特种兵之火凤凰")):
+    # 影视频道 (斗鱼影视类: 冰冰影剧/华语影视/古装武侠...) merges into 电影频道.
+    if any(h in name for h in ("电影", "電影", "影视", "影劇", "特种兵之火凤凰")):
+        return "电影频道"
+
+    # 影视频道 (斗鱼影视类: 冰冰影剧/古装武侠/橙记港剧...) merges into 电影频道,
+    # regardless of source (baseline entries keep their original group-title).
+    g0 = re.search(r'group-title="([^"]*)"', e["extinf"])
+    if g0 and g0.group(1) == "影视频道":
         return "电影频道"
 
     if e["source"] == "jsdelivr-best":
         g = re.search(r'group-title="([^"]*)"', e["extinf"])
         if g and g.group(1):
+            # 影视频道 (斗鱼影视类) merges into 电影频道
+            if g.group(1) == "影视频道":
+                return "电影频道"
             return g.group(1)
         return "其他频道"
 

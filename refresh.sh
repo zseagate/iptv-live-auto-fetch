@@ -26,7 +26,7 @@ export IPTV_REFERER="${IPTV_REFERER:-auto}"
 export PYTHONUNBUFFERED=1
 
 # 死源黑名单（config/box-dead.env: IPTV_SKIP_HOSTS=... IPTV_SKIP_NAMES=...）
-if [[ -f "$HERE/config/box-dead.env" ]]; then . "$HERE/config/box-dead.env"; fi
+if [[ -f "$HERE/config/box-dead.env" ]]; then set -a; . "$HERE/config/box-dead.env"; set +a; fi
 
 mkdir -p "$IPTV_OUT"
 
