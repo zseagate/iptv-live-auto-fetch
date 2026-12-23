@@ -1,4 +1,5 @@
 央视频道,#genre#
+CCTV-1 (720p),http://ldncctvwbcdali.v.myalicdn.com/ldncctvwbcd/cdrmldcctv1_1/index.m3u8
 CCTV-2 财经,http://shangyan-livod-cdn.cmsrict.com/gitv_live/G_CCTV-2-HQ/G_CCTV-2-HQ.m3u8
 CCTV-3 综艺,http://shangyan-livod-cdn.cmsrict.com/gitv_live/G_CCTV-3-HQ/G_CCTV-3-HQ.m3u8
 CCTV-4 America,https://h5cul1yar48um3t.wcetv.com/hls/cctv4.m3u8
