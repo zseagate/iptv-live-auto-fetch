@@ -201,6 +201,12 @@ def _probe_media(url: str, duration: float | None, depth: int) -> tuple[bool, st
     return True, f"segment {got//1024}KB in {elapsed:.1f}s ({speed/1024:.0f}KB/s)"
 
 
+# Test-video placeholders: some proxies (e.g. metshop.top) redirect dead
+# rooms to a jsDelivr test video — technically real media, but fake content.
+# Any URL resolving to these markers is a placeholder, not a channel.
+TEST_VIDEO_MARKERS = ("testvideo",)
+
+
 def probe(url: str) -> tuple[bool, str]:
     """Return (alive, note); follows nested HLS playlists up to 3 levels.
 
@@ -223,9 +229,13 @@ def probe(url: str) -> tuple[bool, str]:
     duration = None
     try:
         for depth in range(3):
+            if any(t in cur for t in TEST_VIDEO_MARKERS):
+                return False, "test video placeholder"
             with _fetch(cur) as r:
                 if r.status_code not in (200, 206):
                     return False, f"HTTP {r.status_code}"
+                if any(t in r.url for t in TEST_VIDEO_MARKERS):
+                    return False, "test video placeholder"
                 ctype = r.headers.get("content-type", "")
                 body = _read_body(r)
                 path = urlsplit(cur).path.lower()

@@ -106,16 +106,25 @@ def check(url: str, stale: bool = False) -> tuple[bool, str]:
     return ok, note
 
 
+# Test-video placeholders (dead-room redirects to jsDelivr testvideo) —
+# technically real media, fake content; must not pass verification.
+TEST_VIDEO_MARKERS = ("testvideo",)
+
+
 def _check(url: str) -> tuple[bool, str]:
     cur, duration, manifest, base = url, None, None, url
     try:
         for _ in range(3):
+            if any(t in cur for t in TEST_VIDEO_MARKERS):
+                return False, "test video placeholder"
             parts = urlsplit(cur)
             if parts.scheme not in ("http", "https"):
                 return False, "non-HTTP URL"
             with _fetch(cur) as r:
                 if r.status_code not in (200, 206):
                     return False, f"HTTP {r.status_code}"
+                if any(t in r.url for t in TEST_VIDEO_MARKERS):
+                    return False, "test video placeholder"
                 ctype = r.headers.get("content-type", "")
                 body = _read_body(r)
                 if looks_like_html(ctype, body):
@@ -144,6 +153,8 @@ def _check(url: str) -> tuple[bool, str]:
         else:
             return False, "too many playlist levels"
 
+        if any(t in cur for t in TEST_VIDEO_MARKERS):
+            return False, "test video placeholder"
         parts = urlsplit(cur)
         if parts.scheme not in ("http", "https"):
             return False, "segment is not HTTP"
