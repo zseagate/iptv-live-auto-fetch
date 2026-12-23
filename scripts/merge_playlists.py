@@ -52,6 +52,7 @@ STRICT = os.environ.get("IPTV_STRICT", "1") == "1"
 # priority order: earlier sources win when the same channel name appears twice
 SOURCES = [
     ("jsdelivr-best", LIVE_URL),
+    ("gntv", "https://raw.githubusercontent.com/YueChan/Live/refs/heads/main/GNTV.m3u"),
     # iptv-org (public, stable) replaced zseagate/hypnotix after that repo was
     # deleted upstream. entertainment.m3u stands in for the old freetv list.
     ("iptv-org-news", IPTVORG.format("categories/news")),
@@ -169,6 +170,12 @@ def classify_group(e: dict) -> str:
 
     g = re.search(r'group-title="([^"]*)"', e["extinf"])
     grp = (g.group(1) if g else "").strip()
+
+    # GNTV source groups unify with the main list's canonical names
+    if grp == "港台频道":
+        return "港澳台频道"
+    if grp == "央视卫视":
+        return "卫视频道"
 
     # iptv-org entertainment = international general channels (was freetv)
     if e["source"] == "iptv-org-ent":
