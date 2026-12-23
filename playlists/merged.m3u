@@ -5420,3 +5420,27 @@ http://dassby.qqff.top:99/live/%E8%BE%BD%E5%AE%81%E6%95%99%E8%82%B2%E9%9D%92%E5%
 http://222.179.42.129:8181/hls1.m3u8
 #EXTINF:-1 tvg-name="铜梁综合" tvg-logo="https://live.fanmingming.cn/tv/铜梁综合.png" group-title="重庆频道",铜梁综合
 http://183.64.174.171:40123/ch1.m3u8?zzhongqd
+#EXTINF:-1 tvg-name="Chaozhou Public Channel" group-title="其他频道",Chaozhou Public Channel
+http://113.64.146.48:1688/hls/4/index.m3u8
+#EXTINF:-1 tvg-name="UP NOW (720p)" group-title="新闻频道",UP NOW (720p)
+http://45.122.122.61:8080/UPNOW/video.m3u8
+#EXTINF:-1 tvg-name="All Time Movies (576p)" group-title="电影频道",All Time Movies (576p)
+https://fta.ektv.in/live/54/54_0.m3u8
+#EXTINF:-1 tvg-name="CCTV-1 HQ" tvg-logo="https://live.fanmingming.cn/tv/CCTV-1.png" group-title="央视频道",CCTV-1 HQ
+http://shangyan-livod-cdn.cmsrict.com/gitv_live/G_CCTV-1-HQ/G_CCTV-1-HQ.m3u8
+#EXTINF:-1 tvg-name="Al Iraqia Sport (720p)" group-title="体育频道",Al Iraqia Sport (720p)
+https://imn-live.esite-lab.com/hls/iraqia-sports-1.m3u8
+#EXTINF:-1 tvg-name="Palitra News (480p) [Not 24/7]" group-title="新闻频道",Palitra News (480p) [Not 24/7]
+https://live.palitranews.ge/hls/palitratv/index.m3u8
+#EXTINF:-1 tvg-name="Wayanad Vision Plus (720p)" group-title="海外频道",Wayanad Vision Plus (720p)
+https://online.wayanadvision.in/hls/streaming1.m3u8
+#EXTINF:-1 tvg-name="Wayanad Vision Movies (720p)" group-title="电影频道",Wayanad Vision Movies (720p)
+https://online.wayanadvision.in/hls/wvmovies.m3u8
+#EXTINF:-1 tvg-name="CNews (1080p)" group-title="新闻频道",CNews (1080p)
+https://raw.githubusercontent.com/Paradise-91/ParaTV/main/streams/canalplus/cnews-dm.m3u8
+#EXTINF:-1 tvg-name="https://rtmp-live-ingest-us-east-1-universe-dacast-com.akamaized.net/transmuxv1/streams/2095a288-1384-ed2e-5da0-278ccbb72295.m3u8" group-title="?",https://rtmp-live-ingest-us-east-1-universe-dacast-com.akamaized.net/transmuxv1/streams/2095a288-1384-ed2e-5da0-278ccbb72295.m3u8
+https://rtmp-live-ingest-us-east-1-universe-dacast-com.akamaized.net/transmuxv1/streams/2095a288-1384-ed2e-5da0-278ccbb72295.m3u8
+#EXTINF:-1 tvg-name="https://stmv2.voxtvhd.com.br/crtvchile/crtvchile/playlist.m3u8" group-title="?",https://stmv2.voxtvhd.com.br/crtvchile/crtvchile/playlist.m3u8
+https://stmv2.voxtvhd.com.br/crtvchile/crtvchile/playlist.m3u8
+#EXTINF:-1 tvg-name="Radio Ancon (720p)" group-title="新闻频道",Radio Ancon (720p)
+https://www.streaming507.net:19360/anconvideo/anconvideo.m3u8
