@@ -8,3 +8,4 @@ playlists/verify-report.txt
 __pycache__/
 *.pyc
 refresh.log
+backups/
