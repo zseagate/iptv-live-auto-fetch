@@ -88,6 +88,7 @@ bash refresh.sh
 | `IPTV_STRICT` | `1` | **严格模式**：探活失败的频道一律剔除（含上次列表里的 stale 保底）；`0` 恢复旧宽松模式（保留 stale） |
 | `IPTV_WORKERS` | 32 | 探活并发 |
 | `IPTV_TIMEOUT` | `5,8` | 探活超时（connect,read） |
+| `IPTV_READ_DEADLINE` | `15` | 媒体读取窗口（秒）；长 GOP 直播源（CCTV HQ 4MB 分片）需宽窗口，旧 8s 会误杀（2026-12 已修） |
 
 ## 关键设计（踩坑经验）
 

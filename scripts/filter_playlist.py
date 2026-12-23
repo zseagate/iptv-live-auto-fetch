@@ -42,10 +42,15 @@ SEG_TIMEOUT = tuple(int(x) for x in os.environ.get("IPTV_SEG_TIMEOUT", "5,6").sp
 REACH_TIMEOUT = tuple(int(x) for x in os.environ.get("IPTV_REACH_TIMEOUT", "5,6").split(","))
 WORKERS = int(os.environ.get("IPTV_WORKERS", "32"))
 MIN_BYTES = 1024
-# real-throughput gate: a stream must deliver this much data, at this speed,
-# within the deadline, otherwise it would stutter on the box
+# real-throughput gate: a stream must deliver this much data within the
+# deadline, otherwise it would stutter on the box.
+# Long-GOP live streams (CCTV HQ: ~4MB segments, 10s each) need a wider window:
+# the old 8s deadline only read ~257KB of a 4MB segment and misjudged healthy
+# channels as "too slow" (2026-12: re-tested with a 15s window, all delivered
+# real media). The byte gate is what matters — the player streams while
+# downloading, so 256KB inside the deadline proves playability.
 READ_BUDGET_BYTES = 256 * 1024
-READ_DEADLINE = 8.0
+READ_DEADLINE = float(os.environ.get("IPTV_READ_DEADLINE", "15.0"))
 MIN_SPEED_BPS = 32 * 1024
 MIN_ALIVE_BYTES = 128 * 1024
 SKIP_HOSTS = ("youtube.com", "youtu.be", "googlevideo.com") + tuple(
@@ -162,7 +167,10 @@ def _first_segment(text: str) -> tuple[str | None, float | None]:
 
 def _probe_media(url: str, duration: float | None, depth: int) -> tuple[bool, str]:
     """Download one segment and require it to finish well within its play time."""
-    deadline = max(2.0, duration * 0.8) if duration else READ_DEADLINE
+    # long-GOP segments are huge: allow up to the full read deadline instead
+    # of 80% of a 10s segment (8s), which starved the byte gate
+    deadline = (max(2.0, min(duration * 1.5, READ_DEADLINE))
+                if duration else READ_DEADLINE)
     start = time.monotonic()
     got = 0
     complete = False
@@ -192,10 +200,12 @@ def _probe_media(url: str, duration: float | None, depth: int) -> tuple[bool, st
 
     speed = got / elapsed if elapsed else 0
     if not complete:
-        # reached the size cap: that's fine as long as we got a healthy chunk
-        # and the speed is acceptable (live segments can be huge / endless)
-        if got < 512 * 1024 or speed < MIN_SPEED_BPS:
-            return False, f"too slow {got//1024}KB in {deadline:.1f}s ({speed/1024:.0f}KB/s)"
+        # reached the size cap or the deadline: fine as long as we got a
+        # healthy chunk — long-GOP segments are huge and the player streams
+        # while downloading, so 256KB inside the deadline proves playability
+        # (304B fake playlists / HTML still fail this gate)
+        if got < 256 * 1024:
+            return False, f"too slow {got//1024}KB in {deadline:.1f}s"
     if got < 32 * 1024:
         return False, f"tiny {got//1024}KB"
     return True, f"segment {got//1024}KB in {elapsed:.1f}s ({speed/1024:.0f}KB/s)"
