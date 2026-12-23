@@ -85,6 +85,7 @@ bash refresh.sh
 | `IPTV_REFERER` | `auto` | Referer（auto=流源站自身） |
 | `IPTV_SKIP_HOSTS` | YouTube/googlevideo | 死源黑名单（config/box-dead.env） |
 | `IPTV_SKIP_NAMES` | （空） | 频道名黑名单 |
+| `IPTV_STRICT` | `1` | **严格模式**：探活失败的频道一律剔除（含上次列表里的 stale 保底）；`0` 恢复旧宽松模式（保留 stale） |
 | `IPTV_WORKERS` | 32 | 探活并发 |
 | `IPTV_TIMEOUT` | `5,8` | 探活超时（connect,read） |
 
@@ -100,6 +101,7 @@ bash refresh.sh
 7. **掉 70% 中止**：上游大面积故障时保留旧列表，不发布残缺 playlist。
 8. **循环检测**：直播分片列表会滚动（30s 对比），录播/循环不滚动——剔除"伪直播"。
 9. **ExoPlayer 校验**：TiviMate/TVBox 用 ExoPlayer，URL 不是真 HLS/媒体流会 ParserException 白屏——走每条到首个分片查 magic bytes。**网络错误（Error/Timeout）不判死**（inconclusive，只保留 payload 级问题：HTML/非媒体/缺分片）；`tvg-stale="1"` 条目免检（merge 已按保底策略保留）。
+10. **严格模式（`IPTV_STRICT=1`，默认）**：探活失败的频道一律剔除，**不再保留 stale 保底**——列表只含有探活确认可播的频道，数量会从千级降到几百~千级；代价是探测点网络够不到的源站（海外机探国内 CDN、或国内机探海外流）会被误杀。`IPTV_STRICT=0` 恢复旧的宽松模式（stale 保底）。掉 70% 防护仍然生效：探活大面积失败时保留旧列表，不发布残缺列表。
 10. **CCTV 规范化**：CCTV-13 / CCTV13 / CCTV 13 / 央视13 归一为 cctv13 再按数字排序。
 
 ## 目录

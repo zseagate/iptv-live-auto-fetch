@@ -44,6 +44,11 @@ SKIP_NAMES = tuple(
     n for n in os.environ.get("IPTV_SKIP_NAMES", "").replace(";", ",").split(",") if n
 )
 
+# Strict mode (default on): probe-failed channels are dropped even if they were
+# in the previous playlist — no stale fallback. IPTV_STRICT=0 restores the old
+# lenient behavior (keep probe-failed baseline URLs marked tvg-stale=1).
+STRICT = os.environ.get("IPTV_STRICT", "1") == "1"
+
 # priority order: earlier sources win when the same channel name appears twice
 SOURCES = [
     ("jsdelivr-best", LIVE_URL),
@@ -369,15 +374,18 @@ def main() -> int:
     save_cache(cache)
 
     # one entry per channel name (first source in priority order wins).
-    # Probe-failed URLs already in the previous playlist survive here,
-    # flagged tvg-stale="1"; brand-new URLs must pass the probe.
+    # Lenient mode: probe-failed URLs already in the previous playlist survive
+    # here, flagged tvg-stale="1"; brand-new URLs must pass the probe.
+    # Strict mode (default): probe-failed channels are dropped outright.
     final, taken = [], set()
     stale_kept = 0
     for e in unique:
         u = e["url"]
-        if not results.get(u, {}).get("alive") and u not in prev_urls:
-            continue
         if not results.get(u, {}).get("alive"):
+            if STRICT:
+                continue
+            if u not in prev_urls:
+                continue
             stale_kept += 1
             name = e["extinf"].rsplit(",", 1)[-1]
             e = dict(e)
@@ -418,7 +426,10 @@ def main() -> int:
     if os.path.exists(merged_path):
         with open(merged_path, encoding="utf-8") as fh:
             prev_count = sum(1 for line in fh if line.startswith("#EXTINF"))
-    if prev_count and len(final) < prev_count * 0.7:
+    if prev_count and len(final) < prev_count * 0.7 and not STRICT:
+        # Lenient mode only: strict mode's drop is intentional (probe-failed
+        # channels are removed by design), so publishing the trimmed list is
+        # the desired outcome, not an upstream outage.
         print(f"[abort] channels dropped {prev_count} -> {len(final)} "
               f"(<70% of previous); keeping previous playlist")
         return 3
@@ -430,7 +441,7 @@ def main() -> int:
         f"# Filtered-Time: {gen}",
         "# Sources: baseline, " + ", ".join(l for l, _ in SOURCES),
         "# Filter: dedupe by URL + channel name, every stream probed, dead removed",
-        "# Stale: probe-failed URLs from the previous playlist are kept (tvg-stale=1)",
+        "# Stale: probe-failed URLs from the previous playlist are kept (tvg-stale=1)" if not STRICT else "# Strict: probe-failed channels dropped (no stale fallback)",
         "# Classify: groups unified into Chinese categories (央视/卫视/新闻/电影/体育/海外…)",
         f"# Probe: UA={UA} Referer={REFERER or '-'}",
         f"# Channel-Count: {len(final)}",
