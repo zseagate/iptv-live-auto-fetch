@@ -1,7 +1,5 @@
 name: iptv-live-refresh
 on:
-  schedule:
-    - cron: "0 3 * * *"      # 每日 03:00 UTC（北京 11:00）定时刷新
   workflow_dispatch: {}       # Actions 页可手动触发（应急刷新用）
 permissions:
   contents: write
