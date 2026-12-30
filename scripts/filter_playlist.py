@@ -43,28 +43,23 @@ SEG_TIMEOUT = tuple(int(x) for x in os.environ.get("IPTV_SEG_TIMEOUT", "5,6").sp
 REACH_TIMEOUT = tuple(int(x) for x in os.environ.get("IPTV_REACH_TIMEOUT", "5,6").split(","))
 WORKERS = int(os.environ.get("IPTV_WORKERS", "32"))
 MIN_BYTES = 1024
-# real-throughput gate: a stream must deliver this much data within the
-# deadline, otherwise it would stutter on the box.
-# Long-GOP live streams (CCTV HQ: ~4MB segments, 10s each) need a wider window:
-# the old 8s deadline only read ~257KB of a 4MB segment and misjudged healthy
-# channels as "too slow" (2026-12: re-tested with a 15s window, all delivered
-# real media). The byte gate is what matters — the player streams while
-# downloading, so 256KB inside the deadline proves playability.
+# real-throughput gate: a stream must deliver this much data, at this speed,
+# within the deadline, otherwise it would stutter on the box
 READ_BUDGET_BYTES = 256 * 1024
-READ_DEADLINE = float(os.environ.get("IPTV_READ_DEADLINE", "15.0"))
+READ_DEADLINE = 8.0
 MIN_SPEED_BPS = 32 * 1024
 MIN_ALIVE_BYTES = 128 * 1024
 SKIP_HOSTS = ("youtube.com", "youtu.be", "googlevideo.com") + tuple(
     h for h in os.environ.get("IPTV_SKIP_HOSTS", "").replace(";", ",").split(",") if h
 )
 
-# Probe rule version: bump when probe() rejects a new class of streams so
-# cached "alive" verdicts from older rules are re-probed.
-PROBE_RULE_VERSION = 2
+# Probe rule version: bump whenever probe() starts rejecting a new class of
+# streams so cached "alive" verdicts from older rules are re-probed.
+PROBE_RULE_VERSION = 3
 
-# Ad / redirect-farm feeds: CDN farms that bounce many fake channel names to
-# the same marketing loop (mkt.m3u8) or signed ad endpoints carrying jsbt/jsbk
-# query tokens (e.g. fake CCTV-3/CCTV-12/CCTV-17 feeds).
+# Ad / redirect-farm streams: these CDN farms bounce many different channel
+# names to the same "marketing" loop (mkt.m3u8) or to signed ad endpoints
+# carrying jsbt/jsbk query tokens (e.g. fake CCTV-3/CCTV-12/CCTV-17 feeds).
 _AD_URL_RE = re.compile(
     r"(?:[?&](?:jsbt|jsbk)=|/mkt\.m3u8(?:$|[?#])|/live/mkt(?:$|[/?#]))",
     re.I,
@@ -74,6 +69,16 @@ _AD_URL_RE = re.compile(
 def is_ad_url(url: str) -> bool:
     """True if a (final, post-redirect) URL is a known ad/redirect-farm feed."""
     return bool(url and _AD_URL_RE.search(url))
+
+
+# DRM / encrypted feeds: ExoPlayer/TiviMate cannot parse these and show
+# ParseException (e.g. QTV-2/QTV-5 from qtv.com.cn/drm/ start with the
+# proprietary "ARCVIDEO-PROTECTED" header instead of MPEG-TS sync bytes).
+_DRM_MAGIC = (b"ARCVIDEO-PROTECTED", b"ARCVIDEO-PROTECT")
+
+
+def looks_like_drm(head: bytes) -> bool:
+    return any(head.startswith(m) or m in head[:64] for m in _DRM_MAGIC)
 
 
 def headers_for(url: str) -> dict:
@@ -185,10 +190,7 @@ def _first_segment(text: str) -> tuple[str | None, float | None]:
 
 def _probe_media(url: str, duration: float | None, depth: int) -> tuple[bool, str]:
     """Download one segment and require it to finish well within its play time."""
-    # long-GOP segments are huge: allow up to the full read deadline instead
-    # of 80% of a 10s segment (8s), which starved the byte gate
-    deadline = (max(2.0, min(duration * 1.5, READ_DEADLINE))
-                if duration else READ_DEADLINE)
+    deadline = max(2.0, duration * 0.8) if duration else READ_DEADLINE
     start = time.monotonic()
     got = 0
     complete = False
@@ -202,6 +204,8 @@ def _probe_media(url: str, duration: float | None, depth: int) -> tuple[bool, st
                 return False, "segment is HTML"
             if first.lstrip().startswith(b"#EXTM3U"):
                 return False, "segment is another playlist"
+            if looks_like_drm(first):
+                return False, "DRM protected stream"
             got = len(first)
             while got < 2 * 1024 * 1024:
                 left = deadline - (time.monotonic() - start)
@@ -218,21 +222,13 @@ def _probe_media(url: str, duration: float | None, depth: int) -> tuple[bool, st
 
     speed = got / elapsed if elapsed else 0
     if not complete:
-        # reached the size cap or the deadline: fine as long as we got a
-        # healthy chunk — long-GOP segments are huge and the player streams
-        # while downloading, so 256KB inside the deadline proves playability
-        # (304B fake playlists / HTML still fail this gate)
-        if got < 256 * 1024:
-            return False, f"too slow {got//1024}KB in {deadline:.1f}s"
+        # reached the size cap: that's fine as long as we got a healthy chunk
+        # and the speed is acceptable (live segments can be huge / endless)
+        if got < 512 * 1024 or speed < MIN_SPEED_BPS:
+            return False, f"too slow {got//1024}KB in {deadline:.1f}s ({speed/1024:.0f}KB/s)"
     if got < 32 * 1024:
         return False, f"tiny {got//1024}KB"
     return True, f"segment {got//1024}KB in {elapsed:.1f}s ({speed/1024:.0f}KB/s)"
-
-
-# Test-video placeholders: some proxies (e.g. metshop.top) redirect dead
-# rooms to a jsDelivr test video — technically real media, but fake content.
-# Any URL resolving to these markers is a placeholder, not a channel.
-TEST_VIDEO_MARKERS = ("testvideo",)
 
 
 def probe(url: str) -> tuple[bool, str]:
@@ -257,8 +253,6 @@ def probe(url: str) -> tuple[bool, str]:
     duration = None
     try:
         for depth in range(3):
-            if any(t in cur for t in TEST_VIDEO_MARKERS):
-                return False, "test video placeholder"
             if is_ad_url(cur):
                 return False, "ad redirect"
             with _fetch(cur) as r:
@@ -266,8 +260,6 @@ def probe(url: str) -> tuple[bool, str]:
                     return False, f"HTTP {r.status_code}"
                 if is_ad_url(r.url):
                     return False, f"ad redirect ({urlsplit(r.url).netloc})"
-                if any(t in r.url for t in TEST_VIDEO_MARKERS):
-                    return False, "test video placeholder"
                 ctype = r.headers.get("content-type", "")
                 body = _read_body(r)
                 path = urlsplit(cur).path.lower()
@@ -276,6 +268,8 @@ def probe(url: str) -> tuple[bool, str]:
                 if not body:
                     return False, "empty body"
                 if not body.lstrip().startswith(b"#EXTM3U"):
+                    if looks_like_drm(body):
+                        return False, "DRM protected stream"
                     if path.endswith((".m3u8", ".m3u")):
                         return False, "m3u8 URL is not a playlist"
                     # direct media stream (TS/MP4): keep reading this response
@@ -327,7 +321,7 @@ def reachable(url: str) -> tuple[bool, str]:
             if r.status_code not in (200, 206):
                 return False, f"HTTP {r.status_code}"
             if is_ad_url(r.url):
-                return False, "ad redirect"
+                return False, f"ad redirect ({r.url.split('/')[2] if '//' in r.url else 'redirect'})"
             first = r.raw.read(1024, decode_content=True) or b""
             ctype = r.headers.get("content-type", "")
             if looks_like_html(ctype, first):

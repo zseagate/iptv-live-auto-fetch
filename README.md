@@ -100,7 +100,7 @@ bash refresh.sh
 5.1 **stale 保底**：探测失败但 URL 存在于上次 playlist 的频道保留并标记 `tvg-stale="1"`——Actions runner 的海外 IP 会被国内 CDN（metshop/蓝系/芒果等）403/SSL 拦，误杀率实测约 65%，不能直接剔除；全新 URL 仍须探测通过才加入。
 6. **fetch 重试**：单次网络抖动不该丢整个源（曾致 Al Jazeera 整个消失）。
 7. **掉 70% 中止**：上游大面积故障时保留旧列表，不发布残缺 playlist。
-8. **循环检测**：直播分片列表会滚动（30s 对比），录播/循环不滚动——剔除"伪直播"（`IPTV_KEEP_NAMES` 白名单，默认保留春晚系列）；探活同时拒绝广告跳转农场（`mkt.m3u8`/`jsbt`/`jsbk`）重定向。
+8. **循环检测**：直播分片列表会滚动（30s 对比），录播/循环不滚动——剔除"伪直播"（`IPTV_KEEP_NAMES` 白名单，默认保留春晚系列）；探活同时拒绝广告跳转农场（`mkt.m3u8`/`jsbt`/`jsbk`）重定向与 DRM 加密流（`ARCVIDEO-PROTECTED`）。
 9. **ExoPlayer 校验**：TiviMate/TVBox 用 ExoPlayer，URL 不是真 HLS/媒体流会 ParserException 白屏——走每条到首个分片查 magic bytes。**网络错误（Error/Timeout）不判死**（inconclusive，只保留 payload 级问题：HTML/非媒体/缺分片）；`tvg-stale="1"` 条目免检（merge 已按保底策略保留）。
 11. **测试片占位剔除**：部分代理（如 metshop.top）会把死房间重定向到 jsDelivr 测试视频（`testvideo`）——技术上是真媒体，但内容是测试片不是真频道。`filter_playlist.probe` / `verify_playlist._check` 在任何层级解析到 `testvideo` 标记即判死剔除（`test video placeholder`），杜绝这类"假源"混入。
 10. **严格模式（`IPTV_STRICT=1`，默认）**：探活失败的频道一律剔除，**不再保留 stale 保底**——列表只含有探活确认可播的频道，数量会从千级降到几百~千级；代价是探测点网络够不到的源站（海外机探国内 CDN、或国内机探海外流）会被误杀。`IPTV_STRICT=0` 恢复旧的宽松模式（stale 保底）。掉 70% 防护仍然生效：探活大面积失败时保留旧列表，不发布残缺列表。
