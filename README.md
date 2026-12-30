@@ -13,7 +13,7 @@ refresh.sh（每 4h 或手动）
 │   ├─ 提取:   jsDelivr Collect-IPTV + iptv-org×8 + fnos（fetch 重试 3 次退避）
 │   ├─ baseline: 上次 merged.m3u 优先（源故障不丢已有频道）
 │   ├─ 去重:   URL 去重（先到先得）→ 频道名去重（规范化 CCTV-13/CCTV13/CCTV 13）
-│   ├─ 探活:   Pass1 TCP 可达性预筛（廉价）→ Pass2 严格媒体探活
+│   ├─ 探活:   Pass1 TCP 可达性预筛（廉价）→ Pass2 严格媒体探活 → 失败项 ≤8 并发复测
 │   │          （HEAD→GET 回退、Content-Type、真实吞吐门控 256KB/8s/32KB/s、HTML 检测）
 │   ├─ cache:  probe-cache.json，TTL 6h（避免重复探活）
 │   ├─ 黑名单: SKIP_HOSTS（YouTube/googlevideo）+ 频道名黑名单
@@ -52,8 +52,9 @@ refresh.sh（每 4h 或手动）
 | iptv-org `languages/zho` | 中文频道（含海外华人） | ~100 |
 | iptv-org `categories/movies` / `sports` / `entertainment` | 影视/体育/娱乐（entertainment=原 freetv 国际频道） | ~400+ |
 | fnos 综合（可选） | BBC/CNN 等 | 2 |
+| TVBox4.1+ 内置直播源 | `#genre#` txt，CCTV/卫视/港澳台/少儿（最低优先级补源，自动剥离 `$LR•...` 线路标签） | 2253 条原始（去重后 1950 URL，约 40 个存活频道） |
 
-**合并后 1200~1900+ 频道**（探活剔死链后）。源 URL 在 `scripts/merge_playlists.py` 的 `SOURCES` 列表，可自行增删。
+**合并后约 1100~1500 频道**（探活剔死链后；2026-12-30 为 1378 频道）。源 URL 在 `scripts/merge_playlists.py` 的 `SOURCES` 列表，可自行增删。
 
 ## 用法（GitHub Actions 线上每日执行）
 
