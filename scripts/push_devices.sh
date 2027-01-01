@@ -41,6 +41,21 @@ fi
 "$ADB" -s "$BOX" push "$TXT" "$DST_TXT"
 "$ADB" -s "$BOX" push "$M3U" "$DST_DIR/live.m3u"
 
-sz=$("$ADB" -s "$BOX" shell "stat -c %s $DST_TXT" 2>/dev/null | tr -d '\r' || echo "?")
+sz=$("$ADB" -s "$BOX" shell "wc -c < $DST_TXT" 2>/dev/null | tr -d ' \r' || echo "?")
 echo "[push] ok -> $DST_TXT ($sz bytes), live.m3u 同步推送"
+
+# Q 版 TVBox 会把直播清单缓存到应用私有目录 files/<md5(直播源地址)>，
+# 只更新 sdcard 上的 live.txt 并不会让它重新解析；删掉缓存后下次进入直播会重建。
+if [[ "$MODE" == "--box" ]]; then
+  Q_PKG="${Q_PKG:-com.github.tvbox.osc.jun}"
+  LIVE_URL="${LIVE_URL:-clan://localhost/iptv/live.txt}"
+  h="$(printf '%s' "$LIVE_URL" | md5sum | cut -d' ' -f1)"
+  old_h="$(printf '%s' 'http://127.0.0.1:8099/live.txt' | md5sum | cut -d' ' -f1)"
+  qdir="/data/data/$Q_PKG/files"
+  if "$ADB" -s "$BOX" shell "echo 'rm -f $qdir/$h $qdir/$old_h' | su" >/dev/null 2>&1; then
+    echo "[push] Q 版缓存已清 ($Q_PKG/files/${h:0:8}...), 下次进入直播自动重载"
+  else
+    echo "[push] 警告: 清 Q 版缓存失败 (su 不可用或包名不同, 可用 Q_PKG= 覆盖); 仍显示旧列表时请重启 Q 版" >&2
+  fi
+fi
 echo "[push] 设备上配置: $NOTES"
