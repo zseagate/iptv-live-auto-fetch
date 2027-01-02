@@ -54,9 +54,9 @@ refresh.sh（每 4h 或手动）
 | fnos 综合（可选） | BBC/CNN 等 | 2 |
 | TVBox4.1+ 内置直播源 | `#genre#` txt，CCTV/卫视/港澳台/少儿（最低优先级补源，自动剥离 `$LR•...` 线路标签） | 2253 条原始（去重后 1950 URL，约 40 个存活频道） |
 
-**合并后约 1100~1500 频道**（探活剔死链后；2026-01-02 为 1341 频道）。源 URL 在 `scripts/merge_playlists.py` 的 `SOURCES` 列表，可自行增删。
+**合并后约 1100~1500 频道**（探活剔死链后；2026-01-02 为 1377 频道）。源 URL 在 `scripts/merge_playlists.py` 的 `SOURCES` 列表，可自行增删。
 
-已剔除 metshop 流媒体测试源（动漫/剧集轮播，`TEST_SOURCE_NAMES`，电影频道保留）；CCTV 台标统一为 `CCTV-1综合` 格式。
+已剔除流媒体测试源「名侦探柯南」（`TEST_SOURCE_NAMES`，其余保留）；CCTV 台标统一为 `CCTV-1综合` 格式。
 
 ## 用法（GitHub Actions 线上每日执行）
 
