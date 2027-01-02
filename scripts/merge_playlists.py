@@ -575,11 +575,13 @@ def main() -> int:
     # Re-classify groups into unified Chinese categories before writing.
     reclassify(final)
 
+    # Add the Chinese channel name to CCTV display names (CCTV1 -> CCTV-1综合)
+    # before sorting, so CCTV-4中文国际 sorts ahead of its regional/4K variants.
+    rename_cctv_names(final)
+
     # Custom display order: CCTV first, then user-ordered groups, then
     # alphabetical within group.
     final = sort_final(final)
-    # Add the Chinese channel name to CCTV display names (CCTV1 -> CCTV-1 综合).
-    rename_cctv_names(final)
 
     # Guard against source-outage clobbering: if a big chunk of the previous
     # playlist suddenly vanished (e.g. an upstream repo got deleted and the
